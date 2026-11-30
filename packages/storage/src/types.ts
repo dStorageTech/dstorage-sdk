@@ -61,6 +61,12 @@ export interface StorageUploadResult {
   url?: string;
   /** Timestamp of the upload */
   uploadedAt: number;
+  /**
+   * The managed signing server's sign-tx id of this upload's payment
+   * (`PaymentReceipt.signTxId`), when it was paid through ManagedPaymentAdapter.
+   * The core SDK passes it to the chain write so the chain payment can link to it.
+   */
+  paymentSignTxId?: string;
 }
 
 /** Every storage adapter must implement this interface. */

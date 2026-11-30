@@ -106,6 +106,8 @@ export interface SignedArweaveUpload {
   tx: Transaction;
   /** AR cost string (e.g. "0.000001234") for the upload result. */
   arCost: string;
+  /** Managed signing server's sign-tx id (PaymentReceipt.signTxId), when signed remotely. */
+  signTxId?: string;
 }
 
 export class ArweavePaymentAdapter implements PaymentAdapter {

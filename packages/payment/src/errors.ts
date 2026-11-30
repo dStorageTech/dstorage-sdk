@@ -18,6 +18,7 @@ export const PaymentErrorCode = {
   MANAGED_SIGN_HTTP_ERROR: 14109,
   MANAGED_NON_JSON_RESPONSE: 14110,
   MANAGED_TEST_MODE_WALLET_REQUIRED: 14111,
+  MANAGED_LINKED_TX_REJECTED: 14112,
 } as const;
 
 export type PaymentErrorCode =

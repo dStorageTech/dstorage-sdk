@@ -570,6 +570,138 @@ describe("ManagedPaymentAdapter — Midnight networkId", () => {
   });
 });
 
+// ── Midnight linked payment (service fee waiver) ──────────────────────────────
+
+describe("ManagedPaymentAdapter — Midnight linkedTxId", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const okBody = (extra: Record<string, unknown> = {}) =>
+    new Response(
+      JSON.stringify({
+        success: true,
+        txId: "midnight-sign-id",
+        signature: "c2lnbmF0dXJl",
+        publicKey: "cHVibGljS2V5",
+        txAmount: "0.001",
+        serviceFee: "0",
+        ...extra,
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+
+  // Stubs fetch with the given responses (in order) and records each request body.
+  function stubFetch(responses: Response[]): Record<string, unknown>[] {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
+      bodies.push(JSON.parse(init?.body as string) as Record<string, unknown>);
+      const next = responses.shift();
+      if (!next) throw new Error("unexpected fetch");
+      return Promise.resolve(next);
+    });
+    return bodies;
+  }
+
+  const pay = (adapter: ManagedPaymentAdapter, linkedTxId?: string) =>
+    adapter.pay({
+      network: "midnight",
+      txData: "deadbeef",
+      dataSizeBytes: 0,
+      expiresAt: Date.now() + 60_000,
+      ...(linkedTxId !== undefined ? { linkedTxId } : {}),
+    });
+
+  it("sends linkedTxId and returns the server's sign-tx id as signTxId", async () => {
+    const bodies = stubFetch([okBody()]);
+    const receipt = await pay(
+      new ManagedPaymentAdapter(MIDNIGHT_CONFIG),
+      "storage-sign-id",
+    );
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ linkedTxId: "storage-sign-id" });
+    expect(receipt.signTxId).toBe("midnight-sign-id");
+  });
+
+  it("omits linkedTxId when none is given", async () => {
+    const bodies = stubFetch([okBody()]);
+    await pay(new ManagedPaymentAdapter(MIDNIGHT_CONFIG));
+    expect(bodies[0]).not.toHaveProperty("linkedTxId");
+  });
+
+  it.each([
+    [400, "INVALID_LINKED_TX"],
+    [409, "LINKED_TX_ALREADY_USED"],
+  ])(
+    "retries without the link when the server rejects it (%i %s)",
+    async (status, error) => {
+      const bodies = stubFetch([
+        new Response(JSON.stringify({ error, message: "nope" }), { status }),
+        okBody({ serviceFee: "0.025 USD" }),
+      ]);
+      const receipt = await pay(
+        new ManagedPaymentAdapter(MIDNIGHT_CONFIG),
+        "storage-sign-id",
+      );
+      expect(bodies).toHaveLength(2);
+      expect(bodies[0]).toMatchObject({ linkedTxId: "storage-sign-id" });
+      expect(bodies[1]).not.toHaveProperty("linkedTxId");
+      expect(receipt.serviceFee).toBe("0.025 USD");
+    },
+  );
+
+  it("keeps other 409s as a key change, without retrying", async () => {
+    const bodies = stubFetch([
+      new Response(JSON.stringify({ error: "KEY_ROTATION_REQUIRED" }), {
+        status: 409,
+      }),
+    ]);
+    await expect(
+      pay(new ManagedPaymentAdapter(MIDNIGHT_CONFIG), "storage-sign-id"),
+    ).rejects.toMatchObject({ code: PaymentErrorCode.MANAGED_KEY_CHANGED });
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("other 400s surface the server's error body", async () => {
+    stubFetch([
+      new Response(JSON.stringify({ error: "txData is required" }), {
+        status: 400,
+      }),
+    ]);
+    await expect(
+      pay(new ManagedPaymentAdapter(MIDNIGHT_CONFIG)),
+    ).rejects.toMatchObject({
+      code: PaymentErrorCode.MANAGED_SIGN_HTTP_ERROR,
+      message: expect.stringContaining("txData is required"),
+    });
+  });
+
+  it("the wallet provider reads the link on each balanceTx", async () => {
+    const bodies = stubFetch([
+      okBody({ signature: "ab".repeat(4) }),
+      okBody({ signature: "ab".repeat(4) }),
+    ]);
+    let link: string | undefined = "storage-sign-id";
+    const provider = new ManagedPaymentAdapter(
+      MIDNIGHT_CONFIG,
+    ).createMidnightWalletProvider(
+      "coin",
+      "enc",
+      () => {
+        link = undefined;
+      },
+      () => link,
+    );
+    const tx = { serialize: () => new Uint8Array([1, 2]) };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await provider.balanceTx(tx as any);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await provider.balanceTx(tx as any);
+    expect(bodies[0]).toMatchObject({ linkedTxId: "storage-sign-id" });
+    expect(bodies[1]).not.toHaveProperty("linkedTxId");
+  });
+});
+
 // ── Quote TTL enforcement ─────────────────────────────────────────────────────
 
 describe("ManagedPaymentAdapter — quote TTL", () => {

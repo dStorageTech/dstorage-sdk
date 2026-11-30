@@ -274,7 +274,10 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
 
     // The signer only sends the 48-byte deep_hash to the server; data stays local.
     const dataSizeBytes = data.byteLength;
-    const signer = this._buildSigner(dataSizeBytes);
+    let paymentSignTxId: string | undefined;
+    const signer = this._buildSigner(dataSizeBytes, (id) => {
+      paymentSignTxId = id;
+    });
 
     const hashHex = await computeBlake3Hex(data);
     const tags = [
@@ -304,7 +307,13 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
       `Uploaded via bundler → txId: ${txId}`,
     );
 
-    return { id: txId, provider: this.name, url, uploadedAt: Date.now() };
+    return {
+      id: txId,
+      provider: this.name,
+      url,
+      uploadedAt: Date.now(),
+      ...(paymentSignTxId !== undefined ? { paymentSignTxId } : {}),
+    };
   }
 
   /** Adds an AbortSignal.timeout() to a fetch init object (when requestTimeoutMs > 0). */
@@ -503,7 +512,10 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
    * The owner public key is parsed from the auth token at construction time — no
    * network round-trip is needed here.
    */
-  private _buildSigner(dataSizeBytes: number): Signer {
+  private _buildSigner(
+    dataSizeBytes: number,
+    onSignTxId?: (signTxId: string) => void,
+  ): Signer {
     return {
       /** RSA-4096 public key modulus (512 bytes) — used as the ANS-104 data item `owner` field. */
       publicKey: Buffer.from(this.ownerPublicKey),
@@ -512,7 +524,7 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
       ownerLength: 512,
       signatureLength: 512,
       sign: (message: Uint8Array): Promise<Uint8Array> =>
-        this._signHash(message, dataSizeBytes),
+        this._signHash(message, dataSizeBytes, onSignTxId),
     };
   }
 
@@ -525,6 +537,7 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
   private async _signHash(
     hash: Uint8Array,
     dataSizeBytes: number,
+    onSignTxId?: (signTxId: string) => void,
   ): Promise<Uint8Array> {
     this.logger?.log(
       "dStorage/arweave-bundler",
@@ -547,6 +560,9 @@ export class ArweaveBundlerStorageAdapter implements StorageAdapter {
       );
     }
 
+    if (paymentReceipt.signTxId !== undefined) {
+      onSignTxId?.(paymentReceipt.signTxId);
+    }
     return _base64urlToBytes(paymentReceipt.signedTx!);
   }
 

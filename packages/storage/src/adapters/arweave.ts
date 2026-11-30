@@ -364,6 +364,9 @@ export class ArweaveStorageAdapter implements StorageAdapter {
       cost: { ...quote, amount: arCost },
       url,
       uploadedAt: Date.now(),
+      ...(signed.signTxId !== undefined
+        ? { paymentSignTxId: signed.signTxId }
+        : {}),
     };
   }
 

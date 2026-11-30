@@ -407,6 +407,9 @@ export class DStorage {
                 keyEnvelope,
                 contentHash,
                 ownerSecret,
+                ...(storageResult.paymentSignTxId !== undefined
+                  ? { linkedPaymentTxId: storageResult.paymentSignTxId }
+                  : {}),
               }),
             (failures) =>
               new DStorageError(
@@ -708,6 +711,9 @@ export class DStorage {
               writtenAt: Date.now(),
               keyEnvelope,
               contentHash,
+              ...(storageResult.paymentSignTxId !== undefined
+                ? { linkedPaymentTxId: storageResult.paymentSignTxId }
+                : {}),
             },
             ownerSecret,
             newOwnerSecret,
@@ -1874,6 +1880,9 @@ export class DStorage {
               keyEnvelope,
               contentHash,
               ownerSecret,
+              ...(manifestResult.paymentSignTxId !== undefined
+                ? { linkedPaymentTxId: manifestResult.paymentSignTxId }
+                : {}),
             }),
           (failures) =>
             new DStorageError(

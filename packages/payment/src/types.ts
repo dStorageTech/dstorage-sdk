@@ -101,6 +101,13 @@ export type PaymentInstruction = Omit<
 > & {
   /** base64url-encoded RSA-4096 modulus the client asserts as the expected signing key (bundler signing path). */
   ownerKey?: string;
+  /**
+   * Managed Midnight payments only: the `signTxId` of the storage payment this
+   * chain transaction belongs to. The signing server then waives this request's
+   * service fee (the storage payment already paid one). Best effort — a link the
+   * server rejects is dropped and the request is resent without it.
+   */
+  linkedTxId?: string;
 };
 
 // ── PaymentReceipt ────────────────────────────────────────────────────────────
@@ -127,6 +134,12 @@ export interface PaymentReceipt {
   signedTx?: string;
   /** Service fee amount (server-defined units). */
   serviceFee: string;
+  /**
+   * The managed signing server's id for this sign-tx request (its response `txId`).
+   * Set only by ManagedPaymentAdapter; pass it as `PaymentInstruction.linkedTxId`
+   * on the follow-up Midnight payment to have that payment's service fee waived.
+   */
+  signTxId?: string;
 }
 
 // ── Network-specific wallet provider interfaces ───────────────────────────────

@@ -61,7 +61,7 @@ import type {
 } from "../types.js";
 import { ArweavePaymentAdapter } from "./arweave.js";
 import type { ArweavePaymentAdapterConfig } from "./arweave.js";
-import { hexToBytes, DStorageError } from "@dstorage/crypto";
+import { hexToBytes, DStorageError, isDStorageError } from "@dstorage/crypto";
 import { sanitiseErrorBody } from "../utils.js";
 import { PaymentErrorCode } from "../errors.js";
 
@@ -404,22 +404,29 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
    *                             after each successful balanceTx call. Used internally
    *                             by MidnightChainAdapter to capture receipt metadata;
    *                             external callers can omit it.
+   * @param getLinkedTxId        Optional; read on each balanceTx call. Returns the
+   *                             storage payment's `signTxId` the transaction belongs
+   *                             to (sent as `linkedTxId`, see PaymentInstruction), or
+   *                             undefined.
    */
   createMidnightWalletProvider(
     coinPublicKey: string,
     encryptionPublicKey: string,
     onReceipt?: (receipt: PaymentReceipt) => void,
+    getLinkedTxId?: () => string | undefined,
   ): MidnightWalletProvider {
     return {
       getCoinPublicKey: () => coinPublicKey,
       getEncryptionPublicKey: () => encryptionPublicKey,
       balanceTx: async (tx, _ttl?) => {
         const txData = uint8ArrayToHex(tx.serialize());
+        const linkedTxId = getLinkedTxId?.();
         const receipt = await this.pay({
           network: "midnight",
           txData,
           dataSizeBytes: txData.length,
           expiresAt: Date.now() + 60_000,
+          ...(linkedTxId !== undefined ? { linkedTxId } : {}),
         });
         onReceipt?.(receipt);
         if (!receipt.signedTx) {
@@ -504,7 +511,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       tx.data = rawData;
       onStatus?.("Signing transaction locally (test mode)…");
       await arweave.transactions.sign(tx, this.resolveWallet());
-      this.signedUpload = { tx, arCost };
+      this.signedUpload = { tx, arCost, signTxId: txId };
 
       this.logger?.log(
         "dStorage/managed-payment",
@@ -527,7 +534,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
     // Restore raw data so the chunked uploader can post it to the gateway.
     tx.data = rawData;
 
-    this.signedUpload = { tx, arCost };
+    this.signedUpload = { tx, arCost, signTxId: txId };
 
     this.logger?.log(
       "dStorage/managed-payment",
@@ -541,6 +548,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       type: this.type,
       paidAt: Date.now(),
       serviceFee,
+      signTxId: txId,
     };
   }
 
@@ -561,18 +569,42 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
     instruction: PaymentInstruction,
     onStatus?: (message: string) => void,
   ): Promise<PaymentReceipt> {
-    const body = JSON.stringify({
-      txData: instruction.txData ?? null,
-      network: instruction.network,
-      ...(this.networkId !== undefined ? { networkId: this.networkId } : {}),
-    });
+    const bodyFor = (linkedTxId: string | undefined) =>
+      JSON.stringify({
+        txData: instruction.txData ?? null,
+        network: instruction.network,
+        ...(this.networkId !== undefined ? { networkId: this.networkId } : {}),
+        ...(linkedTxId !== undefined ? { linkedTxId } : {}),
+      });
 
-    const {
-      txId,
-      signature,
-      txAmount: dustCost,
-      serviceFee,
-    } = await this._sendSignTxRequest(body, instruction.network, onStatus);
+    let response: SignTxResponse;
+    try {
+      response = await this._sendSignTxRequest(
+        bodyFor(instruction.linkedTxId),
+        instruction.network,
+        onStatus,
+      );
+    } catch (err) {
+      // The fee waiver is best effort: a link the server won't accept (expired,
+      // already used, another signing account, ...) must not fail the payment.
+      if (
+        instruction.linkedTxId === undefined ||
+        !isDStorageError(err) ||
+        err.code !== PaymentErrorCode.MANAGED_LINKED_TX_REJECTED
+      ) {
+        throw err;
+      }
+      this.logger?.log(
+        "dStorage/managed-payment",
+        `Midnight: linked payment ${instruction.linkedTxId} not accepted (${err.message}); retrying without it`,
+      );
+      response = await this._sendSignTxRequest(
+        bodyFor(undefined),
+        instruction.network,
+        onStatus,
+      );
+    }
+    const { txId, signature, txAmount: dustCost, serviceFee } = response;
 
     this.logger?.log(
       "dStorage/managed-payment",
@@ -587,6 +619,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       signedTx: signature,
       paidAt: Date.now(),
       serviceFee,
+      signTxId: txId,
     };
   }
 
@@ -626,6 +659,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       signedTx: signature,
       paidAt: Date.now(),
       serviceFee,
+      signTxId: txId,
     };
   }
 
@@ -675,6 +709,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       type: this.type,
       paidAt: Date.now(),
       serviceFee,
+      signTxId: txId,
     };
   }
 
@@ -726,6 +761,29 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
         { cause: err },
       );
     }
+    // Read once: the linked-payment check below and the generic error both use it.
+    let errorBody: string | undefined;
+    if (signResp.status === 400 || signResp.status === 409) {
+      // A linkedTxId the server didn't accept (see PaymentInstruction.linkedTxId).
+      const rawBody = await signResp.text().catch(() => "");
+      errorBody = rawBody;
+      let errorCode: unknown;
+      try {
+        errorCode = (JSON.parse(rawBody) as { error?: unknown }).error;
+      } catch {
+        errorCode = undefined;
+      }
+      if (
+        errorCode === "INVALID_LINKED_TX" ||
+        errorCode === "LINKED_TX_ALREADY_USED"
+      ) {
+        throw new DStorageError(
+          PaymentErrorCode.MANAGED_LINKED_TX_REJECTED,
+          `[dStorage/managed-payment] Signing server rejected the linked payment: ${sanitiseErrorBody(rawBody)}`,
+          { httpStatus: signResp.status },
+        );
+      }
+    }
     if (signResp.status === 409) {
       throw new DStorageError(
         PaymentErrorCode.MANAGED_KEY_CHANGED,
@@ -734,7 +792,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
       );
     }
     if (!signResp.ok) {
-      const rawBody = await signResp.text().catch(() => "");
+      const rawBody = errorBody ?? (await signResp.text().catch(() => ""));
       const body = sanitiseErrorBody(rawBody);
       throw new DStorageError(
         PaymentErrorCode.MANAGED_SIGN_HTTP_ERROR,

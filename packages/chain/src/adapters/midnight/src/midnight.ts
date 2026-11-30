@@ -432,6 +432,10 @@ export class MidnightChainAdapter implements ChainAdapter {
   readonly managedPaymentAdapter: ManagedPaymentAdapter | null = null;
 
   _lastPaymentReceipt: PaymentReceipt | undefined;
+  // The storage payment the in-flight write's Midnight payment links to (see
+  // ChainReference.linkedPaymentTxId); cleared once a payment is signed, so a
+  // proof retry's re-balance doesn't reuse a link the server already consumed.
+  private _pendingLinkedTxId: string | undefined;
 
   private facade: WalletFacade | null = null;
   private connectorAPI: ConnectedAPI | null = null;
@@ -663,11 +667,13 @@ export class MidnightChainAdapter implements ChainAdapter {
         walletProvider.getEncryptionPublicKey(),
         (receipt) => {
           this._lastPaymentReceipt = receipt;
+          this._pendingLinkedTxId = undefined;
           logger?.log(
             "dStorage/midnight",
             `balanceTx: received balanced tx from managed payment service (length=${receipt.signedTx?.length ?? 0})`,
           );
         },
+        () => this._pendingLinkedTxId,
       ),
     );
   }
@@ -1405,6 +1411,7 @@ export class MidnightChainAdapter implements ChainAdapter {
       const contentHashBytes = ref.contentHash
         ? hexToBytes(ref.contentHash, "contentHash")
         : new Uint8Array(32);
+      this._pendingLinkedTxId = ref.linkedPaymentTxId;
       const { refId, blockHeight } = await this._withProofRetry(
         () =>
           api.storeReference(
@@ -1441,6 +1448,8 @@ export class MidnightChainAdapter implements ChainAdapter {
         `writeReference() failed: ${err instanceof Error ? err.message : String(err)}`,
       );
       throw err;
+    } finally {
+      this._pendingLinkedTxId = undefined;
     }
   }
 
@@ -1511,6 +1520,7 @@ export class MidnightChainAdapter implements ChainAdapter {
       const contentHashBytes = update.contentHash
         ? hexToBytes(update.contentHash, "contentHash")
         : new Uint8Array(32);
+      this._pendingLinkedTxId = update.linkedPaymentTxId;
       await this._withProofRetry(
         () =>
           api.updateReference(
@@ -1537,6 +1547,8 @@ export class MidnightChainAdapter implements ChainAdapter {
         `updateReference() failed: ${err instanceof Error ? err.message : String(err)}`,
       );
       throw err;
+    } finally {
+      this._pendingLinkedTxId = undefined;
     }
   }
 

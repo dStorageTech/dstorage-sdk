@@ -84,6 +84,13 @@ export interface ChainReference {
    * providing a chain-anchored integrity check independent of the storage adapter's own tags.
    */
   contentHash?: string;
+  /**
+   * The managed signing server's sign-tx id of the storage upload's payment
+   * (`StorageUploadResult.paymentSignTxId`). A chain adapter paying through the
+   * managed signing server (Midnight) sends it as the payment's `linkedTxId`, so
+   * the server waives the chain payment's service fee. Never stored on-chain.
+   */
+  linkedPaymentTxId?: string;
 }
 
 /** Result of writing a reference to chain */
@@ -186,6 +193,13 @@ export interface ChainReferenceUpdate {
    * For `rotateKeys()`: pass the existing hash unchanged (content bytes are not re-uploaded).
    */
   contentHash?: string;
+  /**
+   * The managed signing server's sign-tx id of the storage upload's payment
+   * (`StorageUploadResult.paymentSignTxId`). A chain adapter paying through the
+   * managed signing server (Midnight) sends it as the payment's `linkedTxId`, so
+   * the server waives the chain payment's service fee. Never stored on-chain.
+   */
+  linkedPaymentTxId?: string;
 }
 
 /**

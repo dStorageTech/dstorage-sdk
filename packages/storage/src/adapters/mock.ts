@@ -131,7 +131,7 @@ export class MockStorageAdapter implements StorageAdapter {
     const cost = await this.estimateCost(data.byteLength);
     const contentHash = await computeBlake3Hex(data);
 
-    await this.paymentAdapter.pay({
+    const receipt = await this.paymentAdapter.pay({
       network: this.name,
       dataSizeBytes: data.byteLength,
       expiresAt: Date.now() + 600_000,
@@ -155,6 +155,9 @@ export class MockStorageAdapter implements StorageAdapter {
       provider: this.name,
       cost,
       uploadedAt: Date.now(),
+      ...(receipt.signTxId !== undefined
+        ? { paymentSignTxId: receipt.signTxId }
+        : {}),
     };
   }
 
