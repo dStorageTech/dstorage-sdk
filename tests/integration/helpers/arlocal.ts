@@ -1,4 +1,5 @@
-import { ArweaveLocalStorageAdapter } from "@dstorage/storage";
+import { ARWEAVE_LOCAL, ArweaveLocalStorageAdapter } from "@dstorage/storage";
+import type { ArweaveGatewayConfig } from "@dstorage/storage";
 
 /**
  * Check whether arlocal is reachable at the given URL.
@@ -21,9 +22,18 @@ export async function createStorageAdapter(url?: string): Promise<{
   adapter: ArweaveLocalStorageAdapter;
   address: string;
 }> {
+  // An arlocal started with ARLOCAL_API_KEY requires it on /mint, /mine, /tx and /chunk.
+  const apiKey = process.env["ARLOCAL_API_KEY"];
+  const gateway = url ? parseGateway(url) : { ...ARWEAVE_LOCAL };
   const { adapter, address } =
     await ArweaveLocalStorageAdapter.createWithTestWallet(
-      url ? { gateway: parseGateway(url) } : undefined,
+      url || apiKey
+        ? {
+            gateway: apiKey
+              ? { ...gateway, headers: { Authorization: `Bearer ${apiKey}` } }
+              : gateway,
+          }
+        : undefined,
     );
   // Mine a block so the mint transaction is confirmed before any test uploads.
   await adapter.testnet.mine();
@@ -32,17 +42,13 @@ export async function createStorageAdapter(url?: string): Promise<{
 
 // ── Internal helpers ───────────────────────────────────────────────────────────
 
-function parseGateway(url: string): {
-  host: string;
-  port: number;
-  protocol: string;
-} {
+function parseGateway(url: string): ArweaveGatewayConfig {
   const parsed = new URL(url);
   return {
     host: parsed.hostname,
     port: parseInt(
       parsed.port || (parsed.protocol === "https:" ? "443" : "80"),
     ),
-    protocol: parsed.protocol.replace(":", ""),
+    protocol: parsed.protocol === "https:" ? "https" : "http",
   };
 }

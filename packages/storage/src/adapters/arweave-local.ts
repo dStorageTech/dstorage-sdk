@@ -40,7 +40,7 @@
 
 import type Arweave from "arweave";
 import type { JWKInterface } from "arweave/node/lib/wallet";
-import { ArweaveStorageAdapter } from "./arweave.js";
+import { ArweaveStorageAdapter, applyGatewayHeaders } from "./arweave.js";
 import type { ArweaveAdapterConfig, ArweaveGatewayConfig } from "./arweave.js";
 import type { StorageProviderName, StorageUploadResult } from "../types.js";
 import { DStorageError } from "@dstorage/crypto";
@@ -48,7 +48,9 @@ import { StorageErrorCode } from "../errors.js";
 
 // ── Arweave loader ─────────────────────────────────────────────────────────────
 
-async function loadArweaveClient(gateway: object): Promise<Arweave> {
+async function loadArweaveClient(
+  gateway: ArweaveGatewayConfig,
+): Promise<Arweave> {
   const _m = await import("arweave");
   // Vite 8/Rolldown wraps CJS modules differently: unwrap double-default if needed.
   const raw: unknown = _m.default;
@@ -57,7 +59,8 @@ async function loadArweaveClient(gateway: object): Promise<Arweave> {
       ? (raw as { init(config: object): Arweave })
       : ((raw as { default?: { init(config: object): Arweave } }).default ??
         (raw as { init(config: object): Arweave }));
-  return ctor.init(gateway);
+  const { headers, ...apiConfig } = gateway;
+  return applyGatewayHeaders(ctor.init(apiConfig), headers);
 }
 
 // ── Gateway presets ────────────────────────────────────────────────────────────
@@ -92,6 +95,12 @@ export function arlocalGateway(port = 1984): ArweaveGatewayConfig {
 export interface ArweaveLocalHelperConfig {
   /** Base URL of the arlocal instance. Defaults to 'http://localhost:1984'. */
   url?: string;
+  /**
+   * Extra HTTP headers sent on every request, e.g. the API key of an arlocal
+   * node started with `ARLOCAL_API_KEY` (required there for /mint, /mine and
+   * /reset): `{ Authorization: \`Bearer ${key}\` }`. Server-side only.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface ArweaveLocalInfo {
@@ -126,8 +135,10 @@ export interface ArweaveLocalBalance {
  */
 export class ArweaveLocalHelper {
   private readonly baseUrl: string;
+  private readonly headers: Record<string, string> | undefined;
 
   constructor(config: ArweaveLocalHelperConfig = {}) {
+    this.headers = config.headers;
     this.baseUrl = (
       config.url ??
       `${ARWEAVE_LOCAL.protocol}://${ARWEAVE_LOCAL.host}:${ARWEAVE_LOCAL.port}`
@@ -243,6 +254,7 @@ export class ArweaveLocalHelper {
     try {
       const res = await fetch(`${this.baseUrl}/info`, {
         signal: AbortSignal.timeout(2_000),
+        ...(this.headers ? { headers: this.headers } : {}),
       });
       return res.ok;
     } catch {
@@ -265,7 +277,8 @@ export class ArweaveLocalHelper {
   }
 
   private get(path: string): Promise<Response> {
-    return fetch(`${this.baseUrl}${path}`);
+    const url = `${this.baseUrl}${path}`;
+    return this.headers ? fetch(url, { headers: this.headers }) : fetch(url);
   }
 }
 
@@ -304,6 +317,16 @@ export type ArweaveLocalAdapterConfig = ArweaveAdapterConfig;
  *   const adapter = new ArweaveLocalStorageAdapter({ walletKey: myJwk });
  *   await adapter.testnet.mintTokens(address, 2_000_000_000_000n); // 2 AR
  *
+ * Option C — arlocal node with an API key on its write endpoints (server-side only):
+ *
+ *   const adapter = new ArweaveLocalStorageAdapter({
+ *     walletKey: myJwk,
+ *     gateway: {
+ *       host: "arlocal", port: 1984, protocol: "http",
+ *       headers: { Authorization: `Bearer ${process.env.ARLOCAL_API_KEY}` },
+ *     },
+ *   });
+ *
  * ── Replacing the real adapter ────────────────────────────────────────────────
  *
  *   // Development / CI — local arlocal
@@ -337,9 +360,10 @@ export class ArweaveLocalStorageAdapter extends ArweaveStorageAdapter {
     const gateway = config.gateway ?? ARWEAVE_LOCAL;
     super({ ...config, gateway });
 
-    const { protocol, host, port } = gateway;
+    const { protocol, host, port, headers } = gateway;
     this.testnet = new ArweaveLocalHelper({
       url: `${protocol}://${host}:${port}`,
+      ...(headers !== undefined ? { headers } : {}),
     });
 
     // When using ManagedPaymentAdapter (managedPayment.signingServerUrl + compound

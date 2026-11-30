@@ -14,6 +14,8 @@ import {
   ARWEAVE_LOCAL,
   arlocalGateway,
 } from "../adapters/arweave-local.js";
+import { applyGatewayHeaders } from "../adapters/arweave.js";
+import type Arweave from "arweave";
 import { StorageErrorCode } from "../errors.js";
 
 // ── arweave-js mock ───────────────────────────────────────────────────────────
@@ -593,5 +595,128 @@ describe("ArweaveLocalError", () => {
 
   it("is an instance of Error", () => {
     expect(new ArweaveLocalError("x", 500)).toBeInstanceOf(Error);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Gateway headers (e.g. an arlocal API key)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+describe("gateway headers", () => {
+  const AUTH = { Authorization: "Bearer secret-key" };
+
+  function headersOf(call: unknown[] | undefined): Headers {
+    const init = call?.[1] as RequestInit | undefined;
+    return new Headers(init?.headers);
+  }
+
+  describe("applyGatewayHeaders", () => {
+    function fakeClient() {
+      const request = vi.fn().mockResolvedValue({ status: 200, data: {} });
+      const client = { api: { request } } as unknown as Arweave;
+      return { client, request };
+    }
+
+    it("adds the headers to every request (incl. the uploader's /tx and /chunk)", async () => {
+      const { client, request } = fakeClient();
+      applyGatewayHeaders(client, AUTH);
+
+      await client.api.request("tx", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+      });
+      await client.api.request("chunk", { method: "POST" });
+
+      for (const call of request.mock.calls) {
+        expect(headersOf(call).get("authorization")).toBe("Bearer secret-key");
+      }
+      expect(headersOf(request.mock.calls[0]).get("content-type")).toBe(
+        "application/json",
+      );
+      expect(request.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
+    });
+
+    it("does not override a header the request already sets", async () => {
+      const { client, request } = fakeClient();
+      applyGatewayHeaders(client, AUTH);
+
+      await client.api.request("tx", {
+        headers: { Authorization: "Bearer other" },
+      });
+
+      expect(headersOf(request.mock.calls[0]).get("authorization")).toBe(
+        "Bearer other",
+      );
+    });
+
+    it("leaves the client untouched without headers", () => {
+      const { client, request } = fakeClient();
+      applyGatewayHeaders(client, undefined);
+      applyGatewayHeaders(client, {});
+      expect(client.api.request).toBe(request);
+    });
+  });
+
+  describe("ArweaveLocalHelper", () => {
+    const helper = new ArweaveLocalHelper({
+      url: "http://localhost:1984",
+      headers: AUTH,
+    });
+
+    it.each([
+      ["mintTokens", () => helper.mintTokens(MOCK_ADDRESS, 1n), "/mint/"],
+      ["mine", () => helper.mine(), "/mine"],
+      ["reset", () => helper.reset(), "/reset"],
+      ["getInfo", () => helper.getInfo(), "/info"],
+      ["isRunning", () => helper.isRunning(), "/info"],
+    ] as const)("%s sends the headers", async (_, run, path) => {
+      mockFetch.mockResolvedValueOnce(okResponse("0"));
+      await run();
+
+      const call = mockFetch.mock.calls[0];
+      expect(call?.[0]).toContain(path);
+      expect(headersOf(call).get("authorization")).toBe("Bearer secret-key");
+    });
+  });
+
+  describe("ArweaveLocalStorageAdapter", () => {
+    it("passes gateway.headers to its testnet helper", async () => {
+      const adapter = new ArweaveLocalStorageAdapter({
+        gateway: { ...ARWEAVE_LOCAL, headers: AUTH },
+      });
+      mockFetch.mockResolvedValueOnce(okResponse());
+
+      await adapter.testnet.mine();
+
+      expect(headersOf(mockFetch.mock.calls[0]).get("authorization")).toBe(
+        "Bearer secret-key",
+      );
+    });
+
+    it("sends gateway.headers when auto-minting the wallet", async () => {
+      const original = (mockArweaveInstance.api as Record<string, unknown>)
+        .request;
+      (mockArweaveInstance.api as Record<string, unknown>).request = vi.fn();
+      try {
+        mockFetch.mockResolvedValue(okResponse());
+        const adapter = new ArweaveLocalStorageAdapter({
+          walletKey: MOCK_JWK,
+          gateway: { ...ARWEAVE_LOCAL, headers: AUTH },
+        });
+        await adapter.testnet.getInfo(); // let the constructor's auto-mint settle
+        await vi.waitFor(() =>
+          expect(
+            mockFetch.mock.calls.some((c) => String(c[0]).includes("/mint/")),
+          ).toBe(true),
+        );
+
+        const mint = mockFetch.mock.calls.find((c) =>
+          String(c[0]).includes("/mint/"),
+        );
+        expect(headersOf(mint).get("authorization")).toBe("Bearer secret-key");
+      } finally {
+        (mockArweaveInstance.api as Record<string, unknown>).request = original;
+      }
+    });
   });
 });

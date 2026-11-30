@@ -77,6 +77,39 @@ export interface ArweaveGatewayConfig {
   host: string;
   port: number;
   protocol: "http" | "https";
+  /**
+   * Extra HTTP headers sent on every request to this gateway, e.g. the API key
+   * of an arlocal node that requires one on its write endpoints:
+   *
+   *   headers: { Authorization: `Bearer ${process.env.ARLOCAL_API_KEY}` }
+   *
+   * Only set credentials here in server-side code — anything given to a browser
+   * bundle is public.
+   */
+  headers?: Record<string, string>;
+}
+
+/**
+ * Make every request an arweave-js client sends carry `headers` (headers the
+ * request already sets win). arweave-js routes all gateway traffic — including
+ * the chunked uploader's POST /tx and POST /chunk — through `api.request`, and
+ * has no init option for default headers, so the method is wrapped instead.
+ */
+export function applyGatewayHeaders(
+  arweave: Arweave,
+  headers: Record<string, string> | undefined,
+): Arweave {
+  if (!headers || Object.keys(headers).length === 0) return arweave;
+  const api = arweave.api;
+  const request = api.request.bind(api);
+  api.request = ((endpoint: string, init?: RequestInit) => {
+    const merged = new Headers(init?.headers);
+    for (const [name, value] of Object.entries(headers)) {
+      if (!merged.has(name)) merged.set(name, value);
+    }
+    return request(endpoint, { ...init, headers: merged });
+  }) as typeof api.request;
+  return arweave;
 }
 
 export interface ArweaveAdapterConfig {
@@ -279,7 +312,8 @@ export class ArweaveStorageAdapter implements StorageAdapter {
           ? (raw as { init(config: object): Arweave })
           : ((raw as { default?: { init(config: object): Arweave } }).default ??
             (raw as { init(config: object): Arweave }));
-      this.arweaveClient = ctor.init(this.gateway);
+      const { headers, ...apiConfig } = this.gateway;
+      this.arweaveClient = applyGatewayHeaders(ctor.init(apiConfig), headers);
       return this.arweaveClient;
     } catch {
       throw new DStorageError(
@@ -571,7 +605,9 @@ export class ArweaveStorageAdapter implements StorageAdapter {
       const { protocol, host, port } = this.gateway;
       const gwUrl = `${protocol}://${host}:${port}`;
       try {
-        const diagResp = await fetch(`${gwUrl}/tx/${tx.id}`);
+        const diagResp = await fetch(`${gwUrl}/tx/${tx.id}`, {
+          ...(this.gateway.headers ? { headers: this.gateway.headers } : {}),
+        });
         const diagBody = await diagResp.text();
         this.logger?.warn(
           "dStorage/arweave",
