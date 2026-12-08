@@ -146,7 +146,7 @@ export interface PaymentReceipt {
 
 /**
  * Shape-compatible with the ledger 9 wallet implementation that
- * @midnight-ntwrk/midnight-js-types `createLedger9WalletProvider()` lifts into a
+ * @midnightntwrk/midnight-js-types `createLedger9WalletProvider()` lifts into a
  * WalletProvider. Returned by ManagedPaymentAdapter.createMidnightWalletProvider().
  *
  * `balanceTx` answers with the balanced transaction's bytes, so no Midnight

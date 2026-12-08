@@ -4,7 +4,7 @@
  * Midnight Network chain adapter.
  *
  * Uses DataRegistryAPI (deployContract / findDeployedContract / callTx) from
- * @midnight-ntwrk/midnight-js-contracts via the api.ts wrapper, so that
+ * @midnightntwrk/midnight-js-contracts via the api.ts wrapper, so that
  * midnight.ts only needs to manage the wallet lifecycle and provider assembly.
  *
  * Wallet lifecycle:
@@ -30,7 +30,7 @@ import {
   type ProofProvider,
   type WalletProvider,
   type ZKConfigProvider,
-} from "@midnight-ntwrk/midnight-js-types";
+} from "@midnightntwrk/midnight-js-types";
 
 import type {
   ChainAdapter,
@@ -58,7 +58,7 @@ import type {
   AdapterWalletProvider,
 } from "./common-types.js";
 import type { WalletFacade } from "@midnightntwrk/wallet-sdk/facade";
-import type { ProvingProvider as LedgerProvingProvider } from "@midnight-ntwrk/midnight-js-protocol/v9";
+import type { ProvingProvider as LedgerProvingProvider } from "@midnightntwrk/midnight-js-protocol/v9";
 import { waitForFacadeSync } from "./sync.js";
 
 /**
@@ -660,7 +660,7 @@ export class MidnightChainAdapter implements ChainAdapter {
 
     const logger = this.logger;
     const { createLedger9WalletProvider } =
-      await import("@midnight-ntwrk/midnight-js-types");
+      await import("@midnightntwrk/midnight-js-types");
     return createLedger9WalletProvider(
       this.managedPaymentAdapter.createMidnightWalletProvider(
         walletProvider.getCoinPublicKey(),
@@ -708,7 +708,7 @@ export class MidnightChainAdapter implements ChainAdapter {
         `ZK artifacts base URL: ${baseUrl}`,
       );
       const { FetchZkConfigProvider } =
-        await import("@midnight-ntwrk/midnight-js-fetch-zk-config-provider");
+        await import("@midnightntwrk/midnight-js-fetch-zk-config-provider");
       // Artifacts are checked against compiler/contract-manifest.json, so
       // compiler/ must be served next to keys/ and zkir/.
       return new FetchZkConfigProvider<DataRegistryCircuitKeys>(baseUrl, {
@@ -740,7 +740,7 @@ export class MidnightChainAdapter implements ChainAdapter {
     }
 
     const { NodeZkConfigProvider } = await import(
-      /* @vite-ignore */ "@midnight-ntwrk/midnight-js-node-zk-config-provider"
+      /* @vite-ignore */ "@midnightntwrk/midnight-js-node-zk-config-provider"
     );
     return new NodeZkConfigProvider<DataRegistryCircuitKeys>(zkConfigPath);
   }
@@ -758,7 +758,7 @@ export class MidnightChainAdapter implements ChainAdapter {
     midnightProvider: unknown;
   }): Promise<DataRegistryProviders> {
     const { indexerPublicDataProvider } = await import(
-      /* @vite-ignore */ "@midnight-ntwrk/midnight-js-indexer-public-data-provider"
+      /* @vite-ignore */ "@midnightntwrk/midnight-js-indexer-public-data-provider"
     );
 
     return {
@@ -787,7 +787,7 @@ export class MidnightChainAdapter implements ChainAdapter {
     zkConfigProvider: ZKConfigProvider<DataRegistryCircuitKeys>,
   ): Promise<ProofProvider> {
     const { httpClientProvingProvider } = await import(
-      /* @vite-ignore */ "@midnight-ntwrk/midnight-js-http-client-proof-provider"
+      /* @vite-ignore */ "@midnightntwrk/midnight-js-http-client-proof-provider"
     );
     const provingProvider = httpClientProvingProvider(
       proofServer,
@@ -848,7 +848,7 @@ export class MidnightChainAdapter implements ChainAdapter {
     };
 
     const { createLedger9ProofProvider } =
-      await import("@midnight-ntwrk/midnight-js-types");
+      await import("@midnightntwrk/midnight-js-types");
     const inner = createLedger9ProofProvider(wrapped);
     const logger = this.logger;
     return {
@@ -941,9 +941,9 @@ export class MidnightChainAdapter implements ChainAdapter {
     const privateStateProvider = createInMemoryPrivateStateProvider();
 
     const { createLedger9WalletProvider, createLedger9MidnightProvider } =
-      await import("@midnight-ntwrk/midnight-js-types");
+      await import("@midnightntwrk/midnight-js-types");
     const { Transaction } =
-      await import("@midnight-ntwrk/midnight-js-protocol/v9");
+      await import("@midnightntwrk/midnight-js-protocol/v9");
 
     const connectorAPI = this.connectorAPI;
     const logger = this.logger;
@@ -1071,7 +1071,7 @@ export class MidnightChainAdapter implements ChainAdapter {
     // which comes from this app's ZK artifacts. Locations that aren't this
     // contract's circuits (protocol builtins) are left to the wallet.
     const { ZKConfigRegistry, zkConfigToProvingKeyMaterial } =
-      await import("@midnight-ntwrk/midnight-js-types");
+      await import("@midnightntwrk/midnight-js-types");
     const registry = new ZKConfigRegistry([zkConfigProvider]);
     return this._makeProofProvider(
       {
@@ -1126,7 +1126,7 @@ export class MidnightChainAdapter implements ChainAdapter {
 
     const privateStateStoreName = "data-registry-private-state";
     const { levelPrivateStateProvider } = await import(
-      /* @vite-ignore */ "@midnight-ntwrk/midnight-js-level-private-state-provider"
+      /* @vite-ignore */ "@midnightntwrk/midnight-js-level-private-state-provider"
     );
     const basePrivateStateProvider = levelPrivateStateProvider({
       privateStateStoreName,
@@ -1911,7 +1911,7 @@ export class MidnightChainAdapter implements ChainAdapter {
    */
   async getBalances(): Promise<WalletBalances> {
     const { unshieldedToken } = await import(
-      /* @vite-ignore */ "@midnight-ntwrk/midnight-js-protocol/v9"
+      /* @vite-ignore */ "@midnightntwrk/midnight-js-protocol/v9"
     );
     if (this.walletMode === "provider") {
       if (!this.facade) {

@@ -14,7 +14,7 @@ import {
   bytesToBase64url,
   waitForFacadeSync,
 } from "@dstorage-tech/dstorage-sdk";
-import { type UnshieldedTokenType } from "@midnight-ntwrk/midnight-js-protocol/v9";
+import { type UnshieldedTokenType } from "@midnightntwrk/midnight-js-protocol/v9";
 import { type WalletFacade } from "@midnightntwrk/wallet-sdk/facade";
 import { type UnshieldedWalletState } from "@midnightntwrk/wallet-sdk/unshielded";
 import * as Rx from "rxjs";
@@ -146,7 +146,7 @@ export async function initWallet(
       () => walletProvider.saveState(),
     );
     const { unshieldedToken } =
-      await import("@midnight-ntwrk/midnight-js-protocol/v9");
+      await import("@midnightntwrk/midnight-js-protocol/v9");
     const unshieldedState = await ticker(
       () => "Waiting for NIGHT funds...",
       () =>

@@ -89,7 +89,7 @@ export default defineConfig([
     // Bundle lightweight siblings inline.
     noExternal: sharedNoExternal,
     // Payment's full index pulls in ArweavePaymentAdapter → arweave and
-    // ManagedPaymentAdapter → @midnight-ntwrk/midnight-js-protocol/ledger as dead code paths.
+    // ManagedPaymentAdapter → @midnightntwrk/midnight-js-protocol/ledger as dead code paths.
     // Keep these external so rollup doesn't bundle them — they're never reachable
     // from the exported mock adapters.
     external: sharedExternal,
@@ -101,7 +101,7 @@ export default defineConfig([
     },
   },
   // Browser build: all browser-safe adapters, ESM only.
-  // Heavy peer deps (arweave, @midnight-ntwrk/*, @noble/*, bip39) remain external
+  // Heavy peer deps (arweave, @midnightntwrk/*, @midnight-ntwrk/*, @noble/*, bip39) remain external
   // so users can resolve them via their bundler or a CDN import map.
   // NOT minified: minification strips comments indiscriminately, including the
   // /* @vite-ignore */ annotations on Node-only dynamic imports (e.g.

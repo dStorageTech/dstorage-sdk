@@ -2,9 +2,9 @@ import {
   type MidnightProviders,
   type MidnightProvider,
   type WalletProvider,
-} from "@midnight-ntwrk/midnight-js-types";
+} from "@midnightntwrk/midnight-js-types";
 import type { WalletFacade } from "@midnightntwrk/wallet-sdk/facade";
-import { type FoundContract } from "@midnight-ntwrk/midnight-js-contracts";
+import { type FoundContract } from "@midnightntwrk/midnight-js-contracts";
 import type {
   DataRegistryPrivateState,
   ReferenceEntry,

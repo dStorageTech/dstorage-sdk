@@ -85,7 +85,7 @@ export async function createChainAdapter(
 
   // Wait for NIGHT funds — same logic as demo console waitForUnshieldedFunds.
   const { unshieldedToken } =
-    await import("@midnight-ntwrk/midnight-js-protocol/v9");
+    await import("@midnightntwrk/midnight-js-protocol/v9");
   const token = unshieldedToken();
   const initialState = await Rx.firstValueFrom(
     walletProvider.wallet.unshielded.state,

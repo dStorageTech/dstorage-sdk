@@ -1,7 +1,7 @@
 /**
  * Ledger version pin tests.
  *
- * @midnight-ntwrk/midnight-js-protocol pins @midnightntwrk/ledger-v9 to an
+ * @midnightntwrk/midnight-js-protocol pins @midnightntwrk/ledger-v9 to an
  * exact version, while compact-js and the wallet SDK accept a range. If the
  * SDK's own ledger-v9 dependency differs from that pin, apps installing the
  * SDK get two copies of the ledger WASM module, and contract calls fail with
@@ -31,7 +31,7 @@ const rootPkg = readJson(
   new URL("../../../../package.json", import.meta.url).pathname,
 );
 const protocolPkg = readJson(
-  require.resolve("@midnight-ntwrk/midnight-js-protocol/package.json"),
+  require.resolve("@midnightntwrk/midnight-js-protocol/package.json"),
 );
 
 describe("ledger-v9 version pin", () => {

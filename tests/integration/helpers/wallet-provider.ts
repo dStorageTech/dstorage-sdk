@@ -2,15 +2,15 @@ import {
   type CoinPublicKey,
   type EncPublicKey,
   ZswapSecretKeys,
-} from "@midnight-ntwrk/midnight-js-protocol/v9";
+} from "@midnightntwrk/midnight-js-protocol/v9";
 import {
   type FinalizedTx,
   LedgerTransaction,
   type MidnightProvider,
   type UnboundTx,
   type WalletProvider,
-} from "@midnight-ntwrk/midnight-js-types";
-import { ttlOneHour } from "@midnight-ntwrk/midnight-js-utils";
+} from "@midnightntwrk/midnight-js-types";
+import { ttlOneHour } from "@midnightntwrk/midnight-js-utils";
 import { WalletFacade } from "@midnightntwrk/wallet-sdk/facade";
 import { ShieldedWallet } from "@midnightntwrk/wallet-sdk/shielded";
 import {

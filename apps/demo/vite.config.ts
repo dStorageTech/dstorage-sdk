@@ -63,8 +63,8 @@ export default defineConfig(({ mode }) => {
         external: [
           // Midnight wallet SDK (Node.js / facade mode only)
           /^@midnightntwrk\/wallet-sdk/,
-          /^@midnight-ntwrk\/midnight-js-node-zk-config-provider/,
-          /^@midnight-ntwrk\/midnight-js-level-private-state-provider/,
+          /^@midnightntwrk\/midnight-js-node-zk-config-provider/,
+          /^@midnightntwrk\/midnight-js-level-private-state-provider/,
           /^ssh2/,
           "leveldown",
           "level",
@@ -94,10 +94,10 @@ export default defineConfig(({ mode }) => {
       // Also pre-bundle other packages that need CJS→ESM conversion.
       include: [
         "@midnight-ntwrk/compact-runtime",
-        "@midnight-ntwrk/midnight-js-contracts",
-        "@midnight-ntwrk/midnight-js-indexer-public-data-provider",
-        "@midnight-ntwrk/midnight-js-fetch-zk-config-provider",
-        "@midnight-ntwrk/midnight-js-http-client-proof-provider",
+        "@midnightntwrk/midnight-js-contracts",
+        "@midnightntwrk/midnight-js-indexer-public-data-provider",
+        "@midnightntwrk/midnight-js-fetch-zk-config-provider",
+        "@midnightntwrk/midnight-js-http-client-proof-provider",
         // object-inspect is CJS-only; compact-runtime imports it via default import.
         "object-inspect",
         "buffer",
@@ -106,8 +106,8 @@ export default defineConfig(({ mode }) => {
       // Also exclude Node.js-only Midnight packages so esbuild doesn't choke on them.
       exclude: [
         "@midnightntwrk/onchain-runtime-v4",
-        "@midnight-ntwrk/midnight-js-node-zk-config-provider",
-        "@midnight-ntwrk/midnight-js-level-private-state-provider",
+        "@midnightntwrk/midnight-js-node-zk-config-provider",
+        "@midnightntwrk/midnight-js-level-private-state-provider",
         "@midnightntwrk/wallet-sdk-facade",
         "@midnightntwrk/wallet-sdk-shielded",
         "@midnightntwrk/wallet-sdk-unshielded-wallet",

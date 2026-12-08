@@ -4,12 +4,12 @@ import { defineConfig } from "tsup";
 // not workspace-bundled siblings — keep them external so consumers resolve
 // them via their own package manager, matching tsup's default behavior for
 // package.json-listed deps. @midnightntwrk/ledger-v9 is never listed here
-// (it's only reached transitively through @midnight-ntwrk/midnight-js-protocol),
+// (it's only reached transitively through @midnightntwrk/midnight-js-protocol),
 // so it needs an explicit external entry — without it, esbuild bundles it
 // fully, defaulting to its Node-only "exports" condition (fs.readFileSync-based
-// WASM loader) even in the browser build below. The ledger, wallet SDK and
-// DApp Connector packages publish under @midnightntwrk, the Midnight.js and
-// Compact packages under @midnight-ntwrk.
+// WASM loader) even in the browser build below. Midnight packages publish
+// under @midnightntwrk, except @midnight-ntwrk/compact-runtime (the package
+// compiled contracts import).
 const external: (string | RegExp)[] = [
   /^@midnight-ntwrk\//,
   /^@midnightntwrk\//,

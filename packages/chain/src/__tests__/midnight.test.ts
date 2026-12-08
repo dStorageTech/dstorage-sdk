@@ -5,13 +5,13 @@ import {
 } from "../adapters/midnight/src/midnight.js";
 import type { AdapterWalletProvider } from "../adapters/midnight/src/common-types.js";
 import { ChainErrorCode } from "../errors.js";
-import { createLedger9ProofProvider } from "@midnight-ntwrk/midnight-js-types";
+import { createLedger9ProofProvider } from "@midnightntwrk/midnight-js-types";
 
 // Stand-in for the ledger's unprovenTx.prove(): proveTx hands the ProvingProvider
 // to the "transaction", so tests can drive check/prove without real circuits.
-vi.mock("@midnight-ntwrk/midnight-js-types", async (importOriginal) => ({
+vi.mock("@midnightntwrk/midnight-js-types", async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import("@midnight-ntwrk/midnight-js-types")
+    typeof import("@midnightntwrk/midnight-js-types")
   >()),
   createLedger9ProofProvider: vi.fn((provingProvider: unknown) => ({
     supportedEras: ["v9"],
@@ -1298,7 +1298,7 @@ describe("MidnightChainAdapter", () => {
 
   describe("proof server proving", () => {
     afterEach(() => {
-      vi.doUnmock("@midnight-ntwrk/midnight-js-http-client-proof-provider");
+      vi.doUnmock("@midnightntwrk/midnight-js-http-client-proof-provider");
     });
 
     async function buildHttpProofProvider(base: {
@@ -1310,7 +1310,7 @@ describe("MidnightChainAdapter", () => {
         prove: base.prove ?? vi.fn(),
       }));
       vi.doMock(
-        "@midnight-ntwrk/midnight-js-http-client-proof-provider",
+        "@midnightntwrk/midnight-js-http-client-proof-provider",
         () => ({
           httpClientProvingProvider,
         }),

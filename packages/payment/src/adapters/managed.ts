@@ -395,7 +395,7 @@ export class ManagedPaymentAdapter extends ArweavePaymentAdapter {
    * they have — HD derivation, a server endpoint, etc.); the SDK only handles
    * the signing-server round-trip.
    *
-   * Wrap the returned object with @midnight-ntwrk/midnight-js-types
+   * Wrap the returned object with @midnightntwrk/midnight-js-types
    * `createLedger9WalletProvider()` to get a Midnight.js WalletProvider.
    *
    * @param coinPublicKey        Midnight coin public key (hex) for the ZK fee circuit.

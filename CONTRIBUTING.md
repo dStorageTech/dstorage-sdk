@@ -45,7 +45,7 @@ Build order (dependency DAG): `crypto → encryption → payment → storage →
 
 - Node.js 22.12+ or 24 (or 26+) and npm (download from [nodejs.org](https://nodejs.org)); odd-numbered releases such as 25 are not supported
 - Docker, for the Midnight proof server and Arweave Local (download from [docker.com/get-started](https://www.docker.com/get-started))
-- _Only if you modify the contract:_ Midnight [Compact developer tools](https://docs.midnight.network/blog/compact-developer-tools), compiler **version 0.36.1** (the committed ZK artifacts were built with it)
+- _Only if you modify the contract:_ Midnight [Compact developer tools](https://docs.midnight.network/blog/compact-developer-tools), compiler **version 0.37.0** (the committed ZK artifacts were built with it)
 - _For the browser demo's Midnight path:_ [Lace](https://www.lace.io) wallet extension (**version 1.36.2 or later**)
 - _For the browser demo's Arweave mainnet path:_ [Wander](https://www.wander.app) wallet extension
 - _For anything that talks to Midnight Preprod:_ NIGHT test tokens from the [Midnight Preprod Faucet](https://midnight-tmnight-preprod.nethermind.dev/)
@@ -75,9 +75,9 @@ The `DataRegistry` contract is the on-chain index used by the SDK. It records re
 Its compiled output (`packages/chain/src/adapters/midnight/contracts/dataregistry/managed/`, including the ZK prover/verifier keys) is **committed to the repository**, so you only need to recompile if you change `DataRegistry.compact`:
 
 ```sh
-# Install the Compact developer tools, then compiler 0.36.1 (matching the committed contract artifacts)
+# Install the Compact developer tools, then compiler 0.37.0 (matching the committed contract artifacts)
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/midnightntwrk/compact/releases/latest/download/compact-installer.sh | sh
-compact update 0.36.1
+compact update 0.37.0
 
 npm run compile:contract
 ```

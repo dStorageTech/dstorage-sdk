@@ -21,7 +21,7 @@ import {
   findDeployedContract,
   withLedger9ContractScopedTransaction,
   type Ledger9ContractProviders,
-} from "@midnight-ntwrk/midnight-js-contracts";
+} from "@midnightntwrk/midnight-js-contracts";
 import {
   combineLatest,
   defer,
@@ -36,7 +36,7 @@ import {
   type Observable,
 } from "rxjs";
 import { ContractState } from "@midnight-ntwrk/compact-runtime";
-import { toHex } from "@midnight-ntwrk/midnight-js-utils";
+import { toHex } from "@midnightntwrk/midnight-js-utils";
 import { DStorageError } from "@dstorage/crypto";
 import { ChainErrorCode } from "../../../errors.js";
 
