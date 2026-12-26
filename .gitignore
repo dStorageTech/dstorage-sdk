@@ -12,6 +12,11 @@ packages/*/dist/
 packages/*/build/
 apps/*/dist/
 apps/*/build/
+
+# Demo ZK artifacts, copied from packages/chain by `npm run demo:run`
+apps/demo/public/keys/
+apps/demo/public/zkir/
+apps/demo/public/compiler/
 midnight-wallet-cache
 *wallet-key.json
 
